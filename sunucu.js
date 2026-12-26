@@ -1,17 +1,33 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import { WebSocketServer } from "ws";
-const MAX=5, PORT=process.env.PORT||8080, SIFRE=process.env.ADMIN_PASSWORD||"", OYUN=(process.env.OYUN_URL||"").replace(/\/$/,"");
+import fs from "node:fs";
+import api from "./api.mjs";
+const MAX=5, PORT=process.env.PORT||8080, SIFRE=process.env.ADMIN_PASSWORD||""
+const OYUN_HTML=fs.readFileSync(new URL("./index.html",import.meta.url));
 const oyuncular=new Map(), anahtar=new Map(), basla=Date.now();
 const sha=s=>crypto.createHash("sha256").update(String(s)).digest("hex");
 const temiz=(s,n)=>String(s??"").replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,n);
 const adminMi=t=>{const[son,im]=String(t||"").split(".");if(SIFRE.length<12||!(+son>Date.now())||!im)return false;
   return sha(im)===sha(crypto.createHmac("sha256",SIFRE).update("admin."+son).digest("hex"))};
-const durum=async id=>{if(!OYUN)return{};try{const r=await fetch(OYUN+"/api",{method:"POST",body:JSON.stringify({op:"durum",id}),signal:AbortSignal.timeout(4000)});return await r.json()}catch{return{}}};
+const apiCagir=(govde,ip)=>api(new Request("http://yerel/api",{method:"POST",body:govde}),{ip});
+const durum=async id=>{try{return await(await apiCagir(JSON.stringify({op:"durum",id}))).json()}catch{return{}}};
 const yolla=(ws,o)=>ws.readyState===1&&ws.send(JSON.stringify(o));
 const herkese=o=>oyuncular.forEach(p=>yolla(p.ws,o));
-const srv=http.createServer((q,r)=>{r.end(`Sunucu calisiyor. Oyuncu: ${oyuncular.size}/${MAX}`)});
-const wss=new WebSocketServer({server:srv,maxPayload:2048,verifyClient:i=>!OYUN||i.origin===OYUN});
+const srv=http.createServer(async(q,r)=>{
+  const yol=q.url.split("?")[0];
+  if(yol==="/"||yol==="/index.html"){r.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-cache"});return r.end(OYUN_HTML)}
+  if(yol==="/sunucu.txt"){r.writeHead(200,{"content-type":"text/plain","cache-control":"no-store"});return r.end("wss://"+q.headers.host)}
+  if(yol==="/api"&&q.method==="POST"){
+    try{
+      let govde="";for await(const p of q){govde+=p;if(govde.length>5000){r.writeHead(413);return r.end()}}
+      const c=await apiCagir(govde,q.headers["cf-connecting-ip"]||q.socket.remoteAddress);
+      r.writeHead(c.status,Object.fromEntries(c.headers));return r.end(await c.text());
+    }catch{r.writeHead(500);return r.end()}
+  }
+  r.writeHead(404);r.end();
+});
+const wss=new WebSocketServer({server:srv,maxPayload:2048,verifyClient:i=>{try{return new URL(i.origin).host===i.req.headers.host}catch{return false}}});
 
 wss.on("connection",ws=>{
   let ben=null,admin=false,adet=0,pencere=0,giriyor=false;

@@ -1,5 +1,12 @@
-import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
+// Render icin bellekte depo: sunucu yeniden baslayinca ban, komut ve dunya kayitlari sifirlanir
+const VERI=new Map();
+const getStore=()=>({
+  get:async k=>VERI.has(k)?JSON.parse(VERI.get(k)):null,
+  setJSON:async(k,v)=>{VERI.set(k,JSON.stringify(v))},
+  delete:async k=>{VERI.delete(k)},
+  list:async({prefix})=>({blobs:[...VERI.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))})
+});
 const sha=s=>crypto.createHash("sha256").update(String(s)).digest("hex");
 const esit=(a,b)=>crypto.timingSafeEqual(Buffer.from(sha(a)),Buffer.from(sha(b)));
 const imza=s=>crypto.createHmac("sha256",process.env.ADMIN_PASSWORD).update(s).digest("hex");
