@@ -27,7 +27,7 @@ function pistiYay(){
     const ust=masa.yer&&masa.yer[masa.yer.length-1];
     yolla(p.ws,{t:"pisti",faz:masa.faz,sen:j,ev:masa.koltuk.findIndex(x=>x.no)===j,ad:masa.koltuk.map(x=>x.ad),bot:masa.koltuk.map(x=>!x.no),
       el:masa.el?masa.el[j]:[],ust:ust||null,yer:masa.yer?masa.yer.length:0,sira:masa.sira,alinan:masa.alinan?masa.alinan.map(a=>a.length):[],
-      bonus:masa.bonus,puan:masa.puan,deste:masa.deste?masa.deste.length:0,m:masa.m});
+      bonus:masa.bonus,atti:masa.atti||[],puan:masa.puan,deste:masa.deste?masa.deste.length:0,m:masa.m});
   });
 }
 function pistiKatil(p){
@@ -42,6 +42,7 @@ function pistiKatil(p){
   pistiYay();
 }
 function pistiBaslat(p){
+  if(masa&&masa.faz!=="oyunda")masa.atti=[];
   if(!masa||masa.faz!=="bekliyor"||masa.koltuk.findIndex(x=>x.no)<0||masa.koltuk.find(x=>x.no).no!==p.no)return;
   for(let i=0;masa.koltuk.length<4;i++)masa.koltuk.push({no:null,ad:BOTLAR[i]+" (bot)"});
   const d=[];for(const r of ["A","2","3","4","5","6","7","8","9","10","J","Q","K"])for(const s of "♠♥♦♣")d.push([r,s]);
@@ -67,7 +68,7 @@ function kartAt(j,i){
   const m=masa;if(!m||m.faz!=="oyunda"||m.sira!==j||m.bekle||!m.el[j][i])return;
   clearTimeout(m.zaman);
   const c=m.el[j].splice(i,1)[0],ust=m.yer[m.yer.length-1],ad=m.koltuk[j].ad;
-  m.yer.push(c);m.bekle=true;m.m=`${ad} ${c[0]}${c[1]} attı.`;
+  m.yer.push(c);(m.atti=m.atti||[])[j]=c;m.bekle=true;m.m=`${ad} ${c[0]}${c[1]} attı.`;
   const al=ust&&(c[0]===ust[0]||c[0]==="J");
   if(al){m.m=`${ad} ${c[0]}${c[1]} ile yeri aldı!`;if(m.yer.length===2&&c[0]===ust[0]){const n=c[0]==="J"?20:10;m.bonus[j]+=n;m.m=`🔥 PİŞTİ! ${ad} +${n}`}}
   pistiYay();
@@ -114,7 +115,7 @@ function okYay(){
     const p=k.no&&oyuncuNo(k.no);if(!p)return;
     yolla(p.ws,{t:"okey",faz:oky.faz,sen:j,ev:oky.koltuk.findIndex(x=>x.no)===j,ad:oky.koltuk.map(x=>x.ad),
       el:oky.el?oky.el[j]:[],say:oky.el?oky.el.map(e=>e.length):[],acik:oky.acik,per:oky.el?perBul(oky.el[j]).puan:0,
-      gos:oky.gos||null,atilan:oky.atilan||null,cekti:oky.cekti,sira:oky.sira,deste:oky.D?oky.D.length:0,m:oky.m});
+      gos:oky.gos||null,atilan:oky.atilan||null,atti:oky.atti||[],cekti:oky.cekti,sira:oky.sira,deste:oky.D?oky.D.length:0,m:oky.m});
   });
 }
 function okKatil(p){
@@ -134,7 +135,7 @@ function okBaslat(p){
   const kar=a=>{for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}};kar(D);
   const gos=D.pop(),okr=gos.r,okn=gos.n%13+1;D.forEach(t=>{if(t.r===okr&&t.n===okn)t.j=1});
   D.push({id:id++,r:okr,n:okn,s:1},{id:id++,r:okr,n:okn,s:1});kar(D);
-  Object.assign(m,{faz:"oyunda",D,gos,el:[0,1,2,3].map(i=>D.splice(0,i?21:22)),acik:[0,0,0,0],atilan:null,cekti:true,sira:0,m:m.koltuk[0].ad+" başlıyor, bir taş atsın."});
+  Object.assign(m,{faz:"oyunda",D,gos,el:[0,1,2,3].map(i=>D.splice(0,i?21:22)),acik:[0,0,0,0],atti:[],atilan:null,cekti:true,sira:0,m:m.koltuk[0].ad+" başlıyor, bir taş atsın."});
   okInsan().forEach(k=>{const o=oyuncuNo(k.no);if(o)yolla(o.ws,{t:"pistipara",miktar:-50})});
   okYay();okSira();
 }
@@ -156,7 +157,7 @@ function okCek(j,yerden){
 function okAt(j,id){
   const m=oky;if(!m||m.faz!=="oyunda"||m.sira!==j||!m.cekti)return;
   const i=m.el[j].findIndex(t=>t.id===id);if(i<0)return;
-  m.atilan=m.el[j].splice(i,1)[0];m.cekti=false;
+  m.atilan=m.el[j].splice(i,1)[0];(m.atti=m.atti||[])[j]=m.atilan;m.atan=j;m.cekti=false;
   if(!m.el[j].length)return okBitir(j);
   m.sira=(j+1)%4;m.m=`${m.koltuk[j].ad} taş attı. Sıra: ${m.koltuk[m.sira].ad}`;okYay();okSira();
 }
