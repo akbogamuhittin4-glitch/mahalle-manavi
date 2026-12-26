@@ -1,0 +1,1 @@
+{"name":"mahalle-manavi","private":true,"type":"module","scripts":{"start":"node sunucu.js"},"dependencies":{"@netlify/blobs":"^8.1.0","ws":"^8.18.0"}}
