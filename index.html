@@ -1878,6 +1878,19 @@ if(a=="cek")return g({a:"cek"});
 if(a=="yer"&&!son_.cekti)return g({a:"cek",yer:1});
 if(a=="at"||a=="yer"){if(sec==null||!raf[sec])return alert("Önce atacağın taşa dokun.");g({a:"at",id:raf[sec].id});sec=null}};
 tus(panel,"🀄 Online Okey",()=>{if(para<50)return alert("Okey için 50 ₺ lazım.");acik=false;goster_();yolla({t:"okey",a:"katil"})});
+// ---- banka ----
+const bk=el("div",$("sahne"),null,"position:absolute;inset:0;z-index:97;display:none;overflow:auto;padding:14px;background:#14241cf5;color:#fff4d8;font:600 14px system-ui;text-align:center;touch-action:auto");
+["pointerdown","pointermove","touchstart","touchmove"].forEach(t=>bk.addEventListener(t,e=>e.stopPropagation()));
+let bkS="banka",bkK=[];
+function bkCiz(p){if((p.s||"banka")!=bkS)return;bkK=[];const sek=[["banka","🏦"],["pazar","🛒 Pazar"],["dukkan","🏪 Dükkân"],["mulk","🏠 Emlak"],["arac","🚗 Araç"],["gorev","🎯 Görev"]];if(p.admin)sek.push(["admin","🛠"]);
+bk.innerHTML=`<div>${sek.map(([k,y])=>dg("s:"+k,y,k==bkS?"background:#c9992f":"")).join("")}${dg("kapat","✕")}</div><h3>Hesap #${kacis(p.no)} · ${p.bakiye} ₺ · cepte ${para} ₺</h3>${p.v.map(([y,l])=>`<div style="padding:6px;border-top:1px solid #fff3">${kacis(y)}<div>${l.map(([ad,k,q])=>dg(bkK.push([k,q])-1,kacis(ad))).join("")}</div></div>`).join("")}`}
+const bkIste=(x={})=>yolla({t:"banka",s:bkS,...x});
+bk.onclick=e=>{const b=e.target.closest("[data-o]");if(!b)return;const a=b.dataset.o;if(a=="kapat"){bk.style.display="none";return}
+if(a.startsWith("s:")){bkS=a.slice(2);return bkIste()}
+const[k,q]=bkK[+a],x={...k};for(let i=0;i<q.length;i++){const v=prompt(q[i]);if(!v)return;x["x"+(i+1)]=v}
+if(x.a=="yatir"&&+x.x1>para)return alert("Cebinde o kadar para yok.");
+if(["gonder","satinal","mulkAl","aracAl","kirala"].includes(x.a)&&!confirm("Onaylıyor musun?"))return;bkIste(x)};
+tus(panel,"🏦 Banka & Çarşı",()=>{acik=false;goster_();bk.style.display="block";bk.innerHTML="Bağlanıyor…";bkS="banka";bkIste()});
 // ---- beraber sinema, balik, araba ----
 let yolcu=null;
 window.onlineFilm=n=>yolla({t:"film",n});
@@ -1899,7 +1912,7 @@ o.forEach(p=>{if(p.no==no)return;let d=DIGER.get(p.no);if(!d){const g=insan(p.ad
 function baglan(url){if(dur)return;ws=new WebSocket(url);durumYaz("🟡 Bağlanıyor…");
 ws.onopen=()=>yolla({t:"giris",id,key,ad:LS("mm_ad")||"Oyuncu-"+id.slice(0,4)});
 ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=="tamam"){no=m.no;bekle=2000;if(token)yolla({t:"admin",token})}else if(m.t=="dunya")dunyaAl(m.o);else if(m.t=="sohbet")satir(m.ad+": "+m.s);else if(m.t=="geri"){ben.x=m.x;ben.z=m.z}else if(m.t=="ret")satir(m.neden);
-else if(m.t=="pisti")opCiz(m);else if(m.t=="okey")okCiz(m);else if(m.t=="film"){if(m.no!=no&&ic&&m.ic==(ic.ad||"ic")){filmNo=m.n;seyir=20;if(dEl)dEl.style.display="none"}}else if(m.t=="pistiret")alert(m.neden);else if(m.t=="pistipara"){para=Math.max(0,para+m.miktar);yaz();kaydet()}
+else if(m.t=="pisti")opCiz(m);else if(m.t=="okey")okCiz(m);else if(m.t=="banka")bkCiz(m);else if(m.t=="film"){if(m.no!=no&&ic&&m.ic==(ic.ad||"ic")){filmNo=m.n;seyir=20;if(dEl)dEl.style.display="none"}}else if(m.t=="pistiret")alert(m.neden);else if(m.t=="pistipara"){para=Math.max(0,para+m.miktar);yaz();kaydet()}
 else if(m.t=="bilgi"){const b=document.getElementById("sbilgi");if(b)b.textContent=`Sunucu: ${m.online}/${m.max} oyuncu, ${Math.floor(m.sure/60)} dk açık, ${m.bellek} MB`}};
 ws.onclose=e=>{opKapat();okKapat();yolcu=null;[...DIGER.keys()].forEach(sil);durumYaz("🔴 Bağlı değil");if(e.code==4002||e.code==4003){dur=true;return}setTimeout(()=>baglan(url),bekle);bekle=Math.min(20000,bekle*1.5)}}
 setInterval(()=>yolla({t:"konum",x:ben.x,z:ben.z,ic:ic?ic.ad||"ic":"",ar:surer?{yon,renk:SR.renk}:null,yo:yolcu,ol:av?[av.x,av.z]:null}),100);

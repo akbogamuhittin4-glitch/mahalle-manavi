@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { WebSocketServer } from "ws";
 import fs from "node:fs";
 import api from "./api.mjs";
+import { banka } from "./banka.js";
 const MAX=5, PORT=process.env.PORT||8080, SIFRE=process.env.ADMIN_PASSWORD||""
 const OYUN_HTML=fs.readFileSync(new URL("./index.html",import.meta.url));
 const oyuncular=new Map(), anahtar=new Map(), basla=Date.now();
@@ -219,7 +220,7 @@ wss.on("connection",ws=>{
       if(!eski&&oyuncular.size>=MAX){yolla(ws,{t:"ret",neden:`Sunucu dolu (${MAX}/${MAX}).`});return ws.close(4001)}
       anahtar.set(id,sha(m.key));
       eski?.ws.close(4002);
-      ben={id,no:crypto.randomBytes(4).toString("hex"),ad:d.ad||temiz(m.ad,16)||"Oyuncu",x:0,z:0,ic:"",zaman:0,sohbet:0,ws};
+      ben={id,ks:sha(m.key),no:crypto.randomBytes(4).toString("hex"),ad:d.ad||temiz(m.ad,16)||"Oyuncu",x:0,z:0,ic:"",zaman:0,sohbet:0,ws};
       oyuncular.set(id,ben);
       return yolla(ws,{t:"tamam",no:ben.no});
     }
@@ -248,6 +249,8 @@ wss.on("connection",ws=>{
       const j=oky?oky.koltuk.findIndex(k=>k.no===ben.no):-1;
       if(m.a==="katil")okKatil(ben);else if(m.a==="basla")okBaslat(ben);else if(m.a==="ayril")okAyril(ben.no);
       else if(j>=0&&oky.faz==="oyunda"){if(m.a==="cek")okCek(j,!!m.yer);else if(m.a==="at")okAt(j,m.id|0);else if(m.a==="ac"&&oky.sira===j){if(okAc(j)){oky.m=ben.ad+" per açtı.";if(!oky.el[j].length)okBitir(j);else okYay()}else yolla(ws,{t:"pistiret",neden:"Açmak için en az 101 per gerekli."})}}
+    } else if(m.t==="banka"){
+      banka(ben,m,oyuncular,yolla,admin);
     } else if(m.t==="film"){
       if(ben.ic&&simdi-(ben.film||0)>5000){ben.film=simdi;herkese({t:"film",n:Math.max(0,Math.min(2,m.n|0)),ic:ben.ic,no:ben.no});herkese({t:"sohbet",ad:ben.ad,s:"🎬 sinemada film başlattı, gel!"})}
     } else if(m.t==="admin"){
