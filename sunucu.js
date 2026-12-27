@@ -234,6 +234,8 @@ wss.on("connection",ws=>{
       Object.assign(ben,{x,z,ic,zaman:simdi});
       const say=v=>Number.isFinite(v)&&Math.abs(v)<1000;
       ben.ar=m.ar&&say(m.ar.yon)?{yon:m.ar.yon,renk:m.ar.renk&7}:null;
+      const sc=a=>Array.isArray(a)?[0,1,2].map(i=>a[i]&7):null;
+      ben.sac=sc(m.sac);
       ben.yo=typeof m.yo==="string"?temiz(m.yo,8):null;
       ben.ol=Array.isArray(m.ol)&&say(m.ol[0])&&say(m.ol[1])?[m.ol[0],m.ol[1]]:null;
     } else if(m.t==="sohbet"){
@@ -251,6 +253,15 @@ wss.on("connection",ws=>{
       else if(j>=0&&oky.faz==="oyunda"){if(m.a==="cek")okCek(j,!!m.yer);else if(m.a==="at")okAt(j,m.id|0);else if(m.a==="ac"&&oky.sira===j){if(okAc(j)){oky.m=ben.ad+" per açtı.";if(!oky.el[j].length)okBitir(j);else okYay()}else yolla(ws,{t:"pistiret",neden:"Açmak için en az 101 per gerekli."})}}
     } else if(m.t==="banka"){
       banka(ben,m,oyuncular,yolla,admin);
+    } else if(m.t==="tiras"){
+      if(ben.ic!=="BERBER")return;
+      if(m.a==="teklif"){const h=oyuncuNo(m.no),s=Array.isArray(m.sac)&&[m.sac[0]%6|0,m.sac[1]%5|0,m.sac[2]&7];
+        if(h&&h!==ben&&h.ic==="BERBER"&&s&&simdi-(ben.teklif_||0)>5000){ben.teklif_=simdi;h.teklif={no:ben.no,sac:s,z:simdi};yolla(h.ws,{t:"tiras",ad:ben.ad,sac:s})}}
+      else if(m.a==="kabul"&&ben.teklif){const t=ben.teklif,b=oyuncuNo(t.no);ben.teklif=null;
+        if(b&&b.ic==="BERBER"&&simdi-t.z<30000){yolla(ben.ws,{t:"pistipara",miktar:-100});yolla(b.ws,{t:"pistipara",miktar:100});yolla(ben.ws,{t:"tiras",ok:1,sac:t.sac})}}
+    } else if(m.t==="ozel"){
+      const h=oyuncuNo(m.no),s=temiz(m.s,120);
+      if(h&&h!==ben&&s&&simdi-ben.sohbet>1000){ben.sohbet=simdi;yolla(h.ws,{t:"ozel",ad:ben.ad,s});yolla(ws,{t:"ozel",ad:h.ad,s,giden:1})}
     } else if(m.t==="film"){
       if(ben.ic&&simdi-(ben.film||0)>5000){ben.film=simdi;herkese({t:"film",n:Math.max(0,Math.min(2,m.n|0)),ic:ben.ic,no:ben.no});herkese({t:"sohbet",ad:ben.ad,s:"🎬 sinemada film başlattı, gel!"})}
     } else if(m.t==="admin"){
@@ -263,6 +274,6 @@ wss.on("connection",ws=>{
   });
   ws.on("close",()=>{if(ben){pistiAyril(ben.no);okAyril(ben.no)}if(ben&&oyuncular.get(ben.id)===ben)oyuncular.delete(ben.id)});
 });
-setInterval(()=>herkese({t:"dunya",o:[...oyuncular.values()].map(p=>({no:p.no,ad:p.ad,x:p.x,z:p.z,ic:p.ic,ar:p.ar,yo:p.yo,ol:p.ol}))}),100);
+setInterval(()=>herkese({t:"dunya",o:[...oyuncular.values()].map(p=>({no:p.no,ad:p.ad,x:p.x,z:p.z,ic:p.ic,ar:p.ar,yo:p.yo,ol:p.ol,sac:p.sac}))}),100);
 setInterval(()=>wss.clients.forEach(ws=>{if(!ws.canli)return ws.terminate();ws.canli=false;ws.ping()}),15000);
 srv.listen(PORT,()=>console.log("port",PORT));
