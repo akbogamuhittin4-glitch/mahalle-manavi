@@ -1765,6 +1765,7 @@ const tahta_=new T.MeshLambertMaterial({color:0x6b4423});koyG(new T.BoxGeometry(
 S.add(yazi("DAĞ YOLU",2.4,dagX(47)+3,1.5,47,Math.PI,"#5a3a1c","#ffffff"));koyG(new T.BoxGeometry(.14,1.3,.14),tahta_,dagX(47)+3,.6,47.05);
 for(let z=50;z<100;z+=4)[-1,1].forEach(a=>{if(Math.random()<.75)agacEkle(dagX(z)+a*(z>90?8.5:4.5+Math.random()*3),z+Math.random()*2,z>75?"cam":null)})}
 
+const fkEl=(t,p,y,css="")=>{const e=document.createElement(t);if(y!=null)e.textContent=y;e.style.cssText=css;p.appendChild(e);return e};
 // ---- FUTBOL KAHVESİ ----
 const FK=(()=>{let v={ad:"FUTBOL KAHVESİ",sahip:0,masa:1,tv:1,cal:0,gun:"",musteri:0,gelir:0,tah:{},rozet:[],hafta:0};try{Object.assign(v,JSON.parse(localStorage.getItem("fkahve")))}catch(e){}return v})();
 const fkKaydet=()=>{try{localStorage.setItem("fkahve",JSON.stringify(FK))}catch(e){}};
@@ -1792,9 +1793,9 @@ function fkSonuc(){const n=Math.floor(Date.now()/SURE);for(const k in FK.tah){if
 if(Math.sign(s[0]-s[1])==Math.sign(t[0]-t[1]))ver("Kazananı Bilen");if(s[0]+s[1]==t[0]+t[1])ver("Gol Sayacı");if(s[0]==t[0]&&s[1]==t[1])ver("Skor Kâhini");delete FK.tah[k];fkKaydet()}}
 const SORU=[["Bir takım sahada kaç kişiyle başlar?",["9","11","12"],1],["Dünya Kupası kaç yılda bir yapılır?",["2","3","4"],2],["Penaltı noktası kaleye kaç metre?",["9","11","16"],1],["2002 Dünya Kupası'nda Türkiye kaçıncı oldu?",["2","3","4"],1],["Normal maç kaç dakika?",["80","90","100"],1],["Galatasaray UEFA Kupası'nı hangi yıl aldı?",["1996","2000","2008"],1],["2022 Dünya Kupası'nı kim kazandı?",["Fransa","Brezilya","Arjantin"],2]];
 // menü
-const fkP=el("div",$("sahne"),null,"position:fixed;right:8px;top:30%;z-index:56;display:none;max-width:240px;max-height:55%;overflow:auto;background:#2a1a0eee;color:#fff6e0;padding:6px;border-radius:12px;font:600 12px system-ui");
+const fkP=fkEl("div",$("sahne"),null,"position:fixed;right:8px;top:30%;z-index:56;display:none;max-width:240px;max-height:55%;overflow:auto;background:#2a1a0eee;color:#fff6e0;padding:6px;border-radius:12px;font:600 12px system-ui");
 ["pointerdown","touchstart","touchmove"].forEach(t=>fkP.addEventListener(t,e=>e.stopPropagation()));
-let fkAcik=false;const fkDugme=(y,f)=>{const b=el("button",fkP,y,"display:block;width:100%;margin:3px 0;padding:6px;border:0;border-radius:8px;background:#d9b25f;color:#2a1a0e;font:700 12px system-ui");b.onclick=f};
+let fkAcik=false;const fkDugme=(y,f)=>{const b=fkEl("button",fkP,y,"display:block;width:100%;margin:3px 0;padding:6px;border:0;border-radius:8px;background:#d9b25f;color:#2a1a0e;font:700 12px system-ui");b.onclick=f};
 const fkYolla=s=>window.kahveYolla&&window.kahveYolla({t:"kahve",s});
 const fkOde=f=>{if(para<f){de("Paran yetmiyor!");return false}para-=f;yaz();kaydet();return true};
 function fkCiz(){fkP.textContent="";fkDugme(fkAcik?"✕ Kapat":"⚽ "+FK.ad,()=>{fkAcik=!fkAcik;fkCiz()});if(!fkAcik)return;
@@ -1805,7 +1806,7 @@ fkDugme("🪑 Masaya otur",()=>window.kahveOtur());fkDugme("🗣️ Yakındakile
 ["👏 Alkış","📣 GOOOL!","😤 Hakem!"].forEach(t=>fkDugme(t,()=>fkYolla(t)));fkDugme("💬 Kahvedekilere yaz",()=>{const s=prompt("Mesajın");if(s)fkYolla(s)});
 if(!FK.sahip)return fkDugme("🔑 Kahveyi devral (5000 ₺)",()=>{if(fkOde(5000)){FK.sahip=1;fkKaydet();fkCiz()}});
 const g=new Date().toDateString();if(FK.gun!=g){FK.gun=g;FK.musteri=FK.gelir=0}
-el("div",fkP,`Bugün: ${FK.musteri} müşteri, ${FK.gelir} ₺`);
+fkEl("div",fkP,`Bugün: ${FK.musteri} müşteri, ${FK.gelir} ₺`);
 fkDugme("🍵 Çay ve tost servis et",()=>{const n=Date.now();if(n-(FK.son||0)<60000)return de("Müşteri için 1 dakika bekle.");const c=(2+FK.masa*2+FK.tv+FK.cal*3)*(mac(Math.floor(n/SURE)).derbi?2:1);FK.son=n;FK.musteri+=c;FK.gelir+=c*15;para+=c*15;yaz();kaydet();fkKaydet();fkCiz()});
 fkDugme("✏️ Adını değiştir",()=>{const a=(prompt("Kahvenin adı",FK.ad)||"").trim().slice(0,20);if(a){FK.ad=a;fkKaydet();fkTabela();fkCiz()}});
 [["masa",2,800,"🪑 Masa ekle"],["tv",2,1200,"📺 TV ekle"],["cal",2,1500,"🧑‍🍳 Çalışan al"]].forEach(([k,ust,f,y])=>{if(FK[k]<ust)fkDugme(`${y} (${f} ₺)`,()=>{if(fkOde(f)){FK[k]++;fkKaydet();odaKur(ic);fkCiz()}})})}
@@ -1828,12 +1829,12 @@ let k=-.35,d=-.9;if(fkZ>0){k=-2.8;d=-.2}else if(f<1.5){k=-.9;d=-1.9}else if(f>5&
 a.kol[1].rotation.x=k;if(el_)el_[1].rotation.x=d;a.kol[0].rotation.x=fkZ>0?-2.8:-.35});
 if(fkYer&&Math.hypot(ben.x-fkYer.x,ben.z-fkYer.z)>.5){fkYer=null;window.kahveOt=0}},80);
 window.kahveOtur=()=>{const n=+prompt("Hangi masa? (1, 2 ya da 3)")-1;if(!(n>=0&&n<=FK.masa&&FKM[n]))return de("O masa yok.");
-const dolu=[...DIGER.values()].map(d=>d.ot);const u=[0,1].find(u=>!dolu.includes(n*2+u+1));if(u==null)return de("Masa dolu.");
+const dolu=(window.kahveDolu?.()||[]);const u=[0,1].find(u=>!dolu.includes(n*2+u+1));if(u==null)return de("Masa dolu.");
 ben.x=FKM[n][0]+(u?.75:-.75);ben.z=FKM[n][1];yon=u?Math.PI/2:-Math.PI/2;fkYer={x:ben.x,z:ben.z};window.kahveOt=n*2+u+1;de(`${n+1}. masaya oturdun. Kalkmak için yürü.`)};
 let fkS=null;window.kahveSoru=m=>{if(!ic||ic.ad!="KAHVEHANE")return;if(fkS)fkS.remove();if(!m.q)return;
-fkS=el("div",$("sahne"),null,"position:fixed;left:10%;right:10%;bottom:25%;z-index:60;background:#2a1a0ef2;color:#fff6e0;padding:10px;border-radius:12px;font:700 13px system-ui;text-align:center");el("div",fkS,m.q);
+fkS=fkEl("div",$("sahne"),null,"position:fixed;left:10%;right:10%;bottom:25%;z-index:60;background:#2a1a0ef2;color:#fff6e0;padding:10px;border-radius:12px;font:700 13px system-ui;text-align:center");fkEl("div",fkS,m.q);
 ["pointerdown","touchstart"].forEach(t=>fkS.addEventListener(t,e=>e.stopPropagation()));
-m.c.forEach((x,i)=>{const b=el("button",fkS,x,"margin:4px;padding:8px 12px;border:0;border-radius:8px;background:#d9b25f;font:700 13px system-ui");b.onclick=()=>{window.kahveYolla({t:"cevap",i});fkS.remove()}})};
+m.c.forEach((x,i)=>{const b=fkEl("button",fkS,x,"margin:4px;padding:8px 12px;border:0;border-radius:8px;background:#d9b25f;font:700 13px system-ui");b.onclick=()=>{window.kahveYolla({t:"cevap",i});fkS.remove()}})};
 binaKur();bitkiKur();yukle();yerlestir();uygula();etiketle();yeniGun();mevsimGoster();yaz();sk();zaman();panel("sv");requestAnimationFrame(dongu);
 // ÇEVRİM İÇİ + YÖNETİCİ (yetki kontrolü sunucuda)
 {const LS=(k,v)=>{try{if(v!==undefined)localStorage.setItem(k,v);return localStorage.getItem(k)}catch(e){return null}},rid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(v=>(v%36).toString(36)).join("");
@@ -1878,7 +1879,7 @@ const ac=el("button",document.body,"👑","position:fixed;left:50%;bottom:8px;z-
 const goster=()=>{if(location.hash=="#admin")ac.style.display="block"};goster();addEventListener("hashchange",goster);
 function etiket(){el("div",document.body,"👑 ADMIN","position:fixed;left:50%;transform:translateX(-50%);top:48px;z-index:50;background:#c62828;color:#fff;padding:3px 10px;border-radius:6px;font:800 13px system-ui;pointer-events:none")}
 // ÇOK OYUNCULU
-{const DIGER=new Map();let ws=null,no=null,bekle=2000,liste=[],dur=false;
+{const DIGER=new Map();window.kahveDolu=()=>[...DIGER.values()].map(d=>d.ot);let ws=null,no=null,bekle=2000,liste=[],dur=false;
 // sohbet kutusu: #sahne icinde oldugu icin ekranla birlikte yan doner
 const kutu=el("div",$("sahne"),null,"position:fixed;left:52px;top:calc(88px + env(safe-area-inset-top,0px));z-index:55;display:none");
 ["pointerdown","pointermove","touchstart","touchmove"].forEach(t=>kutu.addEventListener(t,e=>e.stopPropagation()));
