@@ -2,6 +2,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { WebSocketServer } from "ws";
 import fs from "node:fs";
+import { AsyncLocalStorage } from "node:async_hooks";
 import api from "./api.mjs";
 import { banka } from "./banka.js";
 const MAX=5, PORT=process.env.PORT||8080, SIFRE=process.env.ADMIN_PASSWORD||""
@@ -14,10 +15,14 @@ const adminMi=t=>{const[son,im]=String(t||"").split(".");if(SIFRE.length<12||!(+
 const apiCagir=(govde,ip)=>api(new Request("http://yerel/api",{method:"POST",body:govde}),{ip});
 const durum=async id=>{try{return await(await apiCagir(JSON.stringify({op:"durum",id}))).json()}catch{return{}}};
 const yolla=(ws,o)=>ws.readyState===1&&ws.send(JSON.stringify(o));
-const herkese=o=>oyuncular.forEach(p=>yolla(p.ws,o));
+// ---- ODALAR: her odanin kendi masalari var ----
+const als=new AsyncLocalStorage(),odalar=new Map(),TOPLAM=100;
+const odaDurum=()=>{const k=als.getStore()||"GENEL";if(!odalar.has(k))odalar.set(k,{masa:null,oky:null,yar:null});return odalar.get(k)};
+for(const k of ["masa","oky","yar"])Object.defineProperty(globalThis,k,{get:()=>odaDurum()[k],set:x=>{odaDurum()[k]=x}});
+const odadakiler=()=>[...oyuncular.values()].filter(p=>p.oda===(als.getStore()||"GENEL"));
+const herkese=o=>odadakiler().forEach(p=>yolla(p.ws,o));
 // ---- ONLINE PISTI: tek masa, 4 koltuk, bos koltuklari bot oynar. Desteyi sunucu tutar. ----
 const BOTLAR=["Kemal","Rıfat","Cemil","Nuri"];
-let masa=null;
 const oyuncuNo=no=>[...oyuncular.values()].find(p=>p.no===no);
 const puanKart=c=>c[0]=="A"||c[0]=="J"?1:c[0]=="2"&&c[1]=="♣"?2:c[0]=="10"&&c[1]=="♦"?3:0;
 const insanlar=()=>masa?masa.koltuk.filter(k=>k.no):[];
@@ -100,6 +105,24 @@ function pistiAyril(no){
   pistiYay();
 }
 
+// ---- KAHVE YARISMASI: sorulari ve puani sunucu tutar ----
+const SORULAR=[["Bir takım sahada kaç kişiyle başlar?",["9","11","12"],1],["Dünya Kupası kaç yılda bir yapılır?",["2","3","4"],2],["Penaltı noktası kaleye kaç metre?",["9","11","16"],1],["2002 Dünya Kupası'nda Türkiye kaçıncı oldu?",["2","3","4"],1],["Galatasaray UEFA Kupası'nı hangi yıl aldı?",["1996","2000","2008"],1],["2022 Dünya Kupası'nı kim kazandı?",["Fransa","Brezilya","Arjantin"],2]];
+const kahvedekiler=o=>odadakiler().forEach(p=>p.ic==="KAHVEHANE"&&yolla(p.ws,o));
+function yarisma(){
+  if(yar)return;
+  yar={n:0,bas:crypto.randomInt(SORULAR.length),puan:new Map(),c:new Map()};
+  const sor=()=>{
+    if(yar.n===5){
+      const l=[...yar.puan.values()].sort((a,b)=>b.p-a.p).map(x=>x.ad+" "+x.p).join(", ");
+      kahvedekiler({t:"kahve",s:"🏆 Yarışma bitti: "+(l||"doğru cevap yok")});kahvedekiler({t:"kahvesoru"});yar=null;return;
+    }
+    const[q,c,d]=SORULAR[(yar.bas+yar.n)%SORULAR.length];
+    yar.c.clear();kahvedekiler({t:"kahvesoru",q:(yar.n+1)+"/5 "+q,c});
+    setTimeout(()=>{yar.c.forEach((x,no)=>{if(x.i===d){const e=yar.puan.get(no)||{ad:x.ad,p:0};e.p++;yar.puan.set(no,e)}});kahvedekiler({t:"kahve",s:"✅ Doğru cevap: "+c[d]});yar.n++;sor()},12000);
+  };
+  sor();
+}
+
 // ---- ONLINE OKEY 101: tek masa, 4 koltuk, bos koltuklari bot oynar ----
 function perBul(el){const A=[],J=el.map((t,i)=>t.j?i:-1).filter(i=>i>=0),bul=(r,n)=>el.map((t,i)=>!t.j&&t.r==r&&t.n==n?i:-1).filter(i=>i>=0);
 const kur=(ist,puan)=>{const g=(i,mask,js)=>{if(i==ist.length){A.push([mask,puan]);return}bul(...ist[i]).forEach(x=>g(i+1,mask|1<<x,js));const j=J.find(x=>!(mask>>x&1));if(j!=null&&js<2)g(i+1,mask|1<<j,js+1)};g(0,0,0)};
@@ -108,7 +131,6 @@ for(let r=0;r<4;r++)for(let a=1;a<=11;a++)for(let u=3;u<=5&&a+u<=14;u++)kur(Arra
 const E_=[...new Map(A.map(p=>[p[0],p])).values()],var_=E_.reduce((s,p)=>s|p[0],0),M=new Map();
 const f=m=>{if(!m)return[0,0,0];let c=M.get(m);if(c)return c;const i=m&-m;c=f(m&~i);for(const[p,v]of E_)if(p&i&&(p&m)==p){const a=f(m&~p),ag=a[0]+v+1000*p.toString(2).split("1").length-1000;if(ag>c[0])c=[ag,a[1]+v,a[2]|p]}M.set(m,c);return c};
 const[,puan,mask]=f(var_);return{puan,mask}}
-let oky=null;
 const okInsan=()=>oky?oky.koltuk.filter(k=>k.no):[];
 function okYay(){
   if(!oky)return;
@@ -217,14 +239,17 @@ wss.on("connection",ws=>{
       if(ws.readyState!==1)return;
       if(d.ban){yolla(ws,{t:"ret",neden:"Uzaklaştırıldın."});return ws.close(4003)}
       const eski=oyuncular.get(id);
-      if(!eski&&oyuncular.size>=MAX){yolla(ws,{t:"ret",neden:`Sunucu dolu (${MAX}/${MAX}).`});return ws.close(4001)}
+      const oda=temiz(m.oda,12).toLocaleUpperCase("tr")||"GENEL";
+      const dolu=[...oyuncular.values()].filter(p=>p.oda===oda&&p.id!==id).length>=MAX;
+      if(dolu||!eski&&oyuncular.size>=TOPLAM){yolla(ws,{t:"ret",neden:dolu?`${oda} odası dolu (${MAX}/${MAX}). Başka oda aç.`:"Sunucu dolu."});return ws.close(4001)}
       anahtar.set(id,sha(m.key));
       eski?.ws.close(4002);
-      ben={id,ks:sha(m.key),no:crypto.randomBytes(4).toString("hex"),ad:d.ad||temiz(m.ad,16)||"Oyuncu",x:0,z:0,ic:"",zaman:0,sohbet:0,ws};
+      ben={oda,id,ks:sha(m.key),no:crypto.randomBytes(4).toString("hex"),ad:d.ad||temiz(m.ad,16)||"Oyuncu",x:0,z:0,ic:"",zaman:0,sohbet:0,ws};
       oyuncular.set(id,ben);
       return yolla(ws,{t:"tamam",no:ben.no});
     }
     if(!ben||oyuncular.get(ben.id)!==ben)return;
+    als.enterWith(ben.oda);
     if(m.t==="konum"){
       const x=+m.x,z=+m.z,ic=temiz(m.ic,24);
       if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>160||Math.abs(z)>160)return;
@@ -236,6 +261,7 @@ wss.on("connection",ws=>{
       ben.ar=m.ar&&say(m.ar.yon)?{yon:m.ar.yon,renk:m.ar.renk&7}:null;
       const sc=a=>Array.isArray(a)?[0,1,2].map(i=>a[i]&7):null;
       ben.sac=sc(m.sac);
+      ben.ot=Math.max(0,Math.min(6,m.ot|0));
       ben.yo=typeof m.yo==="string"?temiz(m.yo,8):null;
       ben.ol=Array.isArray(m.ol)&&say(m.ol[0])&&say(m.ol[1])?[m.ol[0],m.ol[1]]:null;
     } else if(m.t==="sohbet"){
@@ -244,6 +270,12 @@ wss.on("connection",ws=>{
     } else if(m.t==="olay"){
       const s=temiz(m.s,60);
       if(s&&simdi-(ben.olay||0)>2000){ben.olay=simdi;herkese({t:"sohbet",ad:ben.ad,s})}
+    } else if(m.t==="kahve"){
+      const s=temiz(m.s,80);if(s&&ben.ic==="KAHVEHANE"&&simdi-ben.sohbet>1000){ben.sohbet=simdi;odadakiler().forEach(p=>p.ic==="KAHVEHANE"&&(!m.yakin||Math.hypot(p.x-ben.x,p.z-ben.z)<2.5)&&yolla(p.ws,{t:"kahve",s:"☕ "+ben.ad+": "+s}))}
+    } else if(m.t==="yarisma"){
+      if(ben.ic==="KAHVEHANE")yarisma();
+    } else if(m.t==="cevap"){
+      if(yar&&ben.ic==="KAHVEHANE"&&!yar.c.has(ben.no))yar.c.set(ben.no,{ad:ben.ad,i:m.i|0});
     } else if(m.t==="pisti"){
       if(m.a==="katil")pistiKatil(ben);else if(m.a==="basla")pistiBaslat(ben);else if(m.a==="ayril")pistiAyril(ben.no);
       else if(m.a==="at"&&masa)kartAt(masa.koltuk.findIndex(k=>k.no===ben.no),m.i|0);
@@ -272,8 +304,10 @@ wss.on("connection",ws=>{
       yolla(ws,{t:"bilgi",sure:Math.round((simdi-basla)/1000),bellek:Math.round(process.memoryUsage().rss/1048576),online:oyuncular.size,max:MAX});
     }
   });
-  ws.on("close",()=>{if(ben){pistiAyril(ben.no);okAyril(ben.no)}if(ben&&oyuncular.get(ben.id)===ben)oyuncular.delete(ben.id)});
+  ws.on("close",()=>{if(ben){als.enterWith(ben.oda);pistiAyril(ben.no);okAyril(ben.no)}if(ben&&oyuncular.get(ben.id)===ben)oyuncular.delete(ben.id)});
 });
-setInterval(()=>herkese({t:"dunya",o:[...oyuncular.values()].map(p=>({no:p.no,ad:p.ad,x:p.x,z:p.z,ic:p.ic,ar:p.ar,yo:p.yo,ol:p.ol,sac:p.sac}))}),100);
+setInterval(()=>{const g=new Map();for(const p of oyuncular.values())(g.get(p.oda)||g.set(p.oda,[]).get(p.oda)).push(p);
+  for(const l of g.values()){const o=l.map(p=>({no:p.no,ad:p.ad,x:p.x,z:p.z,ic:p.ic,ar:p.ar,yo:p.yo,ol:p.ol,sac:p.sac,ot:p.ot}));l.forEach(p=>yolla(p.ws,{t:"dunya",o}))}
+  for(const k of odalar.keys())if(!g.has(k))odalar.delete(k)},100);
 setInterval(()=>wss.clients.forEach(ws=>{if(!ws.canli)return ws.terminate();ws.canli=false;ws.ping()}),15000);
 srv.listen(PORT,()=>console.log("port",PORT));
